@@ -1,7 +1,7 @@
 {
-    "name": "llm-open-connector-ministral",
+    "name": "llm-open-connector-llama",
     "version": "1.0.0",
-    "description": "Heroku Node.js app to proxy chat completions via Ministral on HuggingFace",
+    "description": "Heroku Node.js app to proxy chat completions via Llama on HuggingFace",
     "main": "index.js",
     "scripts": {
         "start": "node index.js",

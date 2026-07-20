@@ -1,13 +1,13 @@
 ---
-slug: ministral
+slug: llama
 authors: [msrivastav13]
-tags: [huggingface, heroku, llm-open-connector, ministral]
+tags: [huggingface, heroku, llm-open-connector, llama]
 date: 2024-09-12
 ---
 
-# LLM Open Connector + Ministral 3B
+# LLM Open Connector + Llama 3.3 70B Instruct Turbo
 
-Learn how to implement Salesforce's [LLM Open Connector](/docs/apis/llm-open-connector/) using the [Ministral 3B Instruct](https://huggingface.co/mistralai/Ministral-3B-Instruct) model via the Hugging Face [Serverless Inference API](https://huggingface.co/docs/api-inference/index). We cover how to implement and deploy the connector as a Node.js app on Heroku, with infrastructure-as-code via Terraform.
+Learn how to implement Salesforce's [LLM Open Connector](/docs/apis/llm-open-connector/) using the [Llama-3.3-70B-Instruct-Turbo](https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct-Turbo) model via the Hugging Face Router (Together AI). We cover how to implement and deploy the connector as a Node.js app on Heroku, with infrastructure-as-code via Terraform.
 
 {/* truncate */}
 
@@ -32,13 +32,13 @@ Before you begin, make sure that your local environment meets these prerequisite
 
 2. Create a directory for your project:
    ```
-   mkdir llm-open-connector-ministral
-   cd llm-open-connector-ministral
+   mkdir llm-open-connector-llama
+   cd llm-open-connector-llama
    ```
 
-3. Locate the source files for the Ministral connector. In the local `einstein-platform` project directory you cloned in step 1, navigate to the `documentation/cookbook-assets/llm-open-connector-ministral` folder. Copy all the files in this folder **except** the `terraform/` directory.
+3. Locate the source files for the Llama connector. In the local `einstein-platform` project directory you cloned in step 1, navigate to the `documentation/cookbook-assets/llm-open-connector-llama` folder. Copy all the files in this folder **except** the `terraform/` directory.
 
-4. Paste the files into the `llm-open-connector-ministral` directory you created in step 2.
+4. Paste the files into the `llm-open-connector-llama` directory you created in step 2.
 
 5. Install the required dependencies.
    ```
@@ -48,7 +48,7 @@ Before you begin, make sure that your local environment meets these prerequisite
 ## Project Structure
 
 ```
- llm-open-connector-ministral/
+ llm-open-connector-llama/
  ├── config/
  │   └── index.js
  ├── controllers/
@@ -78,8 +78,8 @@ Before you begin, make sure that your local environment meets these prerequisite
    ```
    PORT=3000
    HUGGING_FACE_API_KEY=your_hugging_face_api_key
-   HUGGING_FACE_API_URL=https://api-inference.huggingface.co/models
-   USE_THIRD_PARTY_ROUTER=false
+   HUGGING_FACE_API_URL=https://router.huggingface.co/together/v1/chat/completions
+   USE_THIRD_PARTY_ROUTER=true
    ALLOWED_ORIGINS=http://localhost:3000,https://your-salesforce-domain.com
    ```
 
@@ -104,7 +104,7 @@ Before you begin, make sure that your local environment meets these prerequisite
    -H 'Content-Type: application/json' \
    -H 'api-key: <your HuggingFace access token>' \
    -d '{
-     "model": "mistralai/Ministral-3B-Instruct",
+     "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
      "messages": [
        {
          "content": "What is the capital of Italy?",
@@ -120,10 +120,6 @@ Before you begin, make sure that your local environment meets these prerequisite
    }'
    ```
 
-:::note
-Ministral 3B Instruct (`mistralai/Ministral-3B-Instruct`) is a compact 3B parameter model optimized for low-latency inference and resource-constrained deployments. For higher-quality output, you can swap the model ID for `mistralai/Ministral-8B-Instruct-2410` with no other code changes required.
-:::
-
 ## Deploy to Heroku with Terraform
 
 Use the included Terraform configuration to provision all required Heroku resources as infrastructure-as-code.
@@ -135,13 +131,18 @@ Use the included Terraform configuration to provision all required Heroku resour
   ```
   export HEROKU_API_KEY=your_heroku_api_key
   ```
+  To create a long-lived token (expires in 1 year):
+  ```
+  heroku authorizations:create --description "llama-connector-terraform" --expires-in 31536000 --short
+  export HEROKU_API_KEY=<token from above>
+  ```
 
 ### Provision the Heroku App
 
 1. Navigate to the `terraform/` directory in the cookbook assets:
 
    ```
-   cd documentation/cookbook-assets/llm-open-connector-ministral/terraform
+   cd documentation/cookbook-assets/llm-open-connector-llama/terraform
    ```
 
 2. Copy the example variables file and fill in your values:
@@ -153,70 +154,50 @@ Use the included Terraform configuration to provision all required Heroku resour
    Edit `terraform.tfvars`:
 
    ```hcl
-   app_name             = "your-initials-ministral-connector-d360"
-   region               = "us"
-   hugging_face_api_key = "hf_your_key_here"
-   allowed_origins      = "https://your-org.my.salesforce.com"
-   dyno_size            = "eco"
+   # app_name must be globally unique on Heroku (max 30 chars, lowercase).
+   # Convention: prefix with your initials, e.g. "abc-llama-connector-d360"
+   app_name               = "your-initials-llama-connector-d360"
+   region                 = "us"
+   hugging_face_api_key   = "hf_your_key_here"
+   hugging_face_api_url   = "https://router.huggingface.co/together/v1/chat/completions"
+   use_third_party_router = "true"
+   allowed_origins        = "https://your-org.my.salesforce.com"
+   dyno_size              = "basic"
+   heroku_team            = "your-heroku-team-name"
    ```
 
-3. Initialize the Terraform providers:
+3. Initialize and apply:
 
    ```
    terraform init
-   ```
-
-4. Preview the changes:
-
-   ```
    terraform plan
-   ```
-
-5. Apply to create the Heroku app and configure environment variables:
-
-   ```
    terraform apply
    ```
-
-   After apply, Terraform outputs the app's Git URL and the full `chat_completions_endpoint` you'll register in Salesforce Model Builder.
 
 ### Deploy the App Code
 
-6. Initialize a Git repository in your project directory and add the Heroku remote:
+4. Push the connector code to Heroku from the repo root:
 
-   ```
-   git init
-   git heroku git:remote -a <your-app-name>
-   ```
-
-7. Deploy:
-
-   ```
-   git add .
-   git commit -m "Initial commit"
-   git push heroku main
+   ```bash
+   git push heroku $(git subtree split --prefix=documentation/cookbook-assets/llm-open-connector-llama):refs/heads/main --force
    ```
 
-8. Once the dyno is running, run `terraform apply` once more to finalize the formation resource:
+5. Once deployed, run `terraform apply` once more to finalize the formation:
 
    ```
    terraform apply
    ```
 
-:::note
-The `heroku_formation` resource requires a running dyno to configure. The two-step apply (provision → deploy code → apply again) is the standard pattern for the Heroku Terraform provider.
-:::
+   The `chat_completions_endpoint` output is the URL to register in Salesforce Model Builder.
 
 ## Test Your Deployed Application
-
-Use the `chat_completions_endpoint` from the Terraform output to test your deployed app:
 
 ```bash
 curl -X POST https://<your-app-name>.herokuapp.com/chat/completions \
 -H 'Content-Type: application/json' \
 -H 'api-key: <your HuggingFace access token>' \
 -d '{
-  "model": "mistralai/Ministral-3B-Instruct",
+  "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
   "messages": [
     {
       "content": "What is the capital of Italy?",
@@ -224,21 +205,17 @@ curl -X POST https://<your-app-name>.herokuapp.com/chat/completions \
     }
   ],
   "max_tokens": 100,
-  "temperature": 0.7,
-  "n": 1,
-  "parameters": {
-    "top_p": 0.9
-  }
+  "temperature": 0.7
 }'
 ```
 
 ## Bring Your Connected Endpoint to Salesforce Model Builder
 
-Follow the instructions in [this developer blog](https://developer.salesforce.com/blogs/2024/10/build-generative-ai-solutions-with-llm-open-connector) to register your model in Model Builder. Use the `chat_completions_endpoint` value from your Terraform output as the endpoint URL. Once activated, you can use Ministral 3B within [Prompt Builder](https://developer.salesforce.com/docs/einstein/genai/guide/get-started-prompt-builder.html), the [Models API](https://developer.salesforce.com/docs/einstein/genai/guide/models-api.html), and Agent Builder, all protected by the [Einstein Trust Layer](https://help.salesforce.com/s/articleView?id=sf.generative_ai_trust_layer.htm&type=5).
+Follow the instructions in [this developer blog](https://developer.salesforce.com/blogs/2024/10/build-generative-ai-solutions-with-llm-open-connector) to register your model in Model Builder. Use the `chat_completions_endpoint` value from your Terraform output as the endpoint URL. Once activated, you can use Llama 3.3 within [Prompt Builder](https://developer.salesforce.com/docs/einstein/genai/guide/get-started-prompt-builder.html), the [Models API](https://developer.salesforce.com/docs/einstein/genai/guide/models-api.html), and Agent Builder, all protected by the [Einstein Trust Layer](https://help.salesforce.com/s/articleView?id=sf.generative_ai_trust_layer.htm&type=5).
 
 ## Current Features
 
-- Integration with the Hugging Face Serverless Inference API using `mistralai/Ministral-3B-Instruct`
+- Integration with the Hugging Face Router (Together AI) using `meta-llama/Llama-3.3-70B-Instruct-Turbo`
 - Terraform configuration for repeatable Heroku infrastructure provisioning (`heroku-24` stack)
 - Express server with advanced security configurations
 - CORS configuration with customizable allowed origins
@@ -251,7 +228,6 @@ Follow the instructions in [this developer blog](https://developer.salesforce.co
 
 ## Important Considerations
 
-1. Ministral 3B Instruct is a 3B parameter model suited for low-latency use cases. For higher-quality responses, swap the model ID to `mistralai/Ministral-8B-Instruct-2410` — no code changes required.
-2. The `terraform.tfvars` file contains your HuggingFace API key. Ensure it is listed in `.gitignore` and never committed to source control.
-3. Monitor your HuggingFace usage to manage costs, especially under high traffic.
-4. For production workloads, consider Hugging Face [Inference Endpoints](https://ui.endpoints.huggingface.co/) for dedicated, SLA-backed hosting.
+1. The `terraform.tfvars` file contains your HuggingFace API key. Ensure it is listed in `.gitignore` and never committed to source control.
+2. Monitor your HuggingFace usage to manage costs under high traffic.
+3. For production workloads, consider HuggingFace [Inference Endpoints](https://ui.endpoints.huggingface.co/) for dedicated, SLA-backed hosting.

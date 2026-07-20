@@ -36,3 +36,9 @@ variable "heroku_team" {
   description = "Heroku team (organization) to deploy the app under"
   type        = string
 }
+
+variable "use_third_party_router" {
+  description = "Set to 'true' to route through HuggingFace Router (Together AI) instead of direct Serverless Inference API"
+  type        = string
+  default     = "false"
+}

@@ -10,7 +10,7 @@ terraform {
 # Reads HEROKU_API_KEY from environment
 provider "heroku" {}
 
-resource "heroku_app" "ministral_connector" {
+resource "heroku_app" "llama_connector" {
   name   = var.app_name
   region = var.region
   stack  = "heroku-24"
@@ -22,12 +22,12 @@ resource "heroku_app" "ministral_connector" {
   }
 }
 
-resource "heroku_app_config_association" "ministral_connector" {
-  app_id = heroku_app.ministral_connector.id
+resource "heroku_app_config_association" "llama_connector" {
+  app_id = heroku_app.llama_connector.id
 
   vars = {
     HUGGING_FACE_API_URL   = var.hugging_face_api_url
-    USE_THIRD_PARTY_ROUTER = "false"
+    USE_THIRD_PARTY_ROUTER = var.use_third_party_router
     ALLOWED_ORIGINS        = var.allowed_origins
     PORT                   = "3000"
   }
@@ -39,10 +39,10 @@ resource "heroku_app_config_association" "ministral_connector" {
 
 # Requires a deployed dyno — run `terraform apply` again after `git push heroku main`
 resource "heroku_formation" "web" {
-  app_id   = heroku_app.ministral_connector.id
+  app_id   = heroku_app.llama_connector.id
   type     = "web"
   quantity = 1
   size     = var.dyno_size
 
-  depends_on = [heroku_app_config_association.ministral_connector]
+  depends_on = [heroku_app_config_association.llama_connector]
 }
