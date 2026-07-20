@@ -1,0 +1,8 @@
+# app_name must be globally unique on Heroku.
+# Convention for this team: prefix with your initials, e.g. "abc-ministral-connector-BYOLLM-D360"
+app_name             = "your-initials-ministral-connector-d360"
+region               = "us"
+hugging_face_api_key = "hf_your_key_here"
+allowed_origins      = "https://your-org.my.salesforce.com"
+dyno_size            = "eco"
+heroku_team          = "your-heroku-team-name"

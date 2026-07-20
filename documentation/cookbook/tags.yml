@@ -57,3 +57,7 @@ ollama:
 vertex:
   label: vertex
   permalink: /vertex
+
+ministral:
+  label: ministral
+  permalink: /ministral
